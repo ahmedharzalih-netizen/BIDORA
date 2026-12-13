@@ -73,7 +73,91 @@ $("logout").onclick=async()=>{await sb.auth.signOut();user=null;profile=null;sho
 $("refresh").onclick=loadFeed;$("search").oninput=()=>renderFeed();$("categoryFilter").onchange=()=>renderFeed();$("sortFilter").onchange=()=>renderFeed();
 async function loadFeed(){ $("feed").innerHTML='<div class="empty">Cargando…</div>';const {data,error}=await sb.from("bidora_requests").select("id,buyer_id,title,category,budget,condition,city,details,status,created_at").eq("status","open").order("created_at",{ascending:false}).limit(100);if(error){$("feed").textContent="No se han podido cargar las solicitudes: "+error.message;return;}requests=data||[];renderFeed();}
 function renderFeed(){const q=$("search").value.toLowerCase().trim(),cat=$("categoryFilter").value,sort=$("sortFilter").value;let rows=requests.filter(r=>(!cat||r.category===cat)&&(r.title+" "+r.category+" "+r.city+" "+r.details).toLowerCase().includes(q));if(sort==="budget_asc")rows.sort((a,b)=>Number(a.budget)-Number(b.budget));else if(sort==="budget_desc")rows.sort((a,b)=>Number(b.budget)-Number(a.budget));else rows.sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));$("feedCount").textContent=rows.length+(rows.length===1?" solicitud encontrada":" solicitudes encontradas");if(!rows.length){$("feed").innerHTML='<div class="empty">No hay solicitudes que coincidan. Prueba otra búsqueda o categoría.</div>';return;}$("feed").innerHTML=rows.map(r=>'<article class="request"><div class="row"><h3>'+esc(r.title)+'</h3><span class="status">'+(r.status==="open"?"ABIERTA":r.status==="matched"?"ASIGNADA":"CERRADA")+'</span></div><div class="price">'+money(r.budget)+'</div><div class="meta">'+esc(r.category)+' · '+esc(r.condition)+' · '+esc(r.city)+' · Publicada el '+esc(new Date(r.created_at).toLocaleDateString("es-ES"))+'</div><p class="small">'+esc(r.details||"Sin detalles adicionales")+'</p><button class="secondary" data-open="'+r.id+'">Ver solicitud y ofertas</button></article>').join("");document.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>openRequest(b.dataset.open));}
-async function openRequest(id){currentRequest=id;const r=requests.find(x=>x.id===id)||((await sb.from("bidora_requests").select("*").eq("id",id).single()).data);if(!r)return;$("tab-market").classList.add("hidden");$("tab-publish").classList.add("hidden");$("tab-mine").classList.add("hidden");$("tab-sent").classList.add("hidden");$("tab-profile").classList.add("hidden");$("detail").classList.remove("hidden");$("detailbody").innerHTML='<h2>'+esc(r.title)+'</h2><div class="price">'+money(r.budget)+'</div><p class="meta">'+esc(r.category)+' · '+esc(r.condition)+' · '+esc(r.city)+' · '+esc(r.status)+'</p><p>'+esc(r.details||"Sin detalles adicionales")+'</p><div id="offersarea" class="muted small">Cargando ofertas…</div>';const {data:offers,error}=await sb.from("bidora_offers").select("*").eq("request_id",id).order("price",{ascending:true});const area=$("offersarea");if(error){area.textContent="No se han podido cargar las ofertas: "+error.message;return;}const owner=r.buyer_id===user.id;const sellerIds=[...new Set((offers||[]).map(o=>o.seller_id))];let sellerProfiles={};if(sellerIds.length){const {data:ps}=await sb.from("bidora_profiles").select("id,display_name,role,created_at").in("id",sellerIds);(ps||[]).forEach(p=>sellerProfiles[p.id]=p);}const {data:match}=await sb.from("bidora_matches").select("id,offer_id,buyer_id,seller_id,created_at").eq("request_id",id).maybeSingle();let html=owner?'<h3>Ofertas recibidas ('+(offers?.length||0)+')</h3>':'<h3>Propuestas de vendedores</h3>';if(match){html+='<div class="notice"><strong>Propuesta aceptada.</strong> '+(owner?'Has seleccionado una oferta.':'El comprador ha aceptado tu propuesta.')+' Acordad los detalles de entrega y pago directamente con precaución; BIDORA no procesa pagos.</div>';}if(owner){html+=(offers||[]).length?(offers||[]).map(o=>offerCard(o,sellerProfiles[o.seller_id])+(r.status==="open"?'<button class="secondary" data-accept="'+o.id+'">Aceptar propuesta</button>':(match?.offer_id===o.id?'<span class="seller-tag">Propuesta aceptada</span>':''))).join(""):'<p class="muted small">Todavía no has recibido ofertas. Comparte tu solicitud para que los vendedores puedan encontrarla.</p>';if(r.status==="open")html+='<button class="danger" id="closeReq">Cerrar solicitud</button>';}else if((offers||[]).some(o=>o.seller_id===user.id)){const ownOffer=offers.find(o=>o.seller_id===user.id);html+='<p class="notice">Ya has enviado una oferta para esta solicitud.</p>'+offerCard(ownOffer,sellerProfiles[ownOffer.seller_id])+(match?.offer_id===ownOffer.id?'<span class="seller-tag">Tu propuesta ha sido aceptada</span>':'')+(r.status==="open"?'<div class="row"><button class="secondary" id="editOffer">Editar oferta</button><button class="danger" id="withdrawOffer">Retirar oferta</button></div><div id="editOfferBox" class="hidden"><h3>Modificar tu oferta</h3><div class="field"><label>Tu precio (€) *</label><input id="editprice" type="number" min=".01" step=".01"></div><div class="field"><label>Estado del producto</label><select id="editcondition"><option>Nuevo</option><option>Reacondicionado</option><option>Usado</option></select></div><div class="field"><label>Garantía</label><input id="editwarranty"></div><div class="field"><label>Entrega</label><input id="editdelivery"></div><div class="field"><label>Mensaje</label><textarea id="editnote" maxlength="500"></textarea></div><div class="row"><button id="saveOffer">Guardar cambios</button><button class="ghost" id="cancelOfferEdit">Cancelar</button></div><p id="editOfferMsg" class="small"></p></div>':'');} else if(r.status==="open"&&r.buyer_id!==user.id&&(role()==="seller"||role()==="both")){html+='<h3>Enviar una oferta</h3><div class="field"><label>Tu precio (€) *</label><input id="offerprice" type="number" min=".01" step=".01" placeholder="650"></div><div class="field"><label>Estado del producto</label><select id="offercondition"><option>Nuevo</option><option>Reacondicionado</option><option>Usado</option></select></div><div class="field"><label>Garantía</label><input id="offerwarranty" placeholder="Ej. 2 años de garantía"></div><div class="field"><label>Entrega</label><input id="offerdelivery" placeholder="Ej. Envío incluido / recogida en Madrid"></div><div class="field"><label>Mensaje</label><textarea id="offernote" maxlength="500" placeholder="Describe tu propuesta…"></textarea></div><button id="sendoffer">Enviar oferta</button><p id="offermsg" class="small"></p>';}else if(r.status!=="open"){html+='<p class="notice">Esta solicitud ya no acepta ofertas.</p>';}else{html+='<p class="notice">Cambia tu perfil a vendedor o comprador y vendedor para enviar ofertas.</p>';}area.innerHTML=html;document.querySelectorAll("[data-accept]").forEach(b=>b.onclick=async()=>{if(!confirm("¿Aceptar esta propuesta? La solicitud quedará asignada a este vendedor y dejará de aceptar nuevas ofertas. BIDORA no realizará el pago."))return;b.disabled=true;b.textContent="Aceptando…";const {error}=await sb.rpc("bidora_accept_offer",{p_offer_id:b.dataset.accept});if(error){alert("No se pudo aceptar la propuesta: "+error.message);b.disabled=false;b.textContent="Aceptar propuesta";}else await openRequest(id);});const ownOffer=(offers||[]).find(o=>o.seller_id===user.id);const editOfferBtn=$("editOffer");if(editOfferBtn&&ownOffer){editOfferBtn.onclick=()=>{$("editprice").value=ownOffer.price;$("editcondition").value=ownOffer.condition;$("editwarranty").value=ownOffer.warranty||"";$("editdelivery").value=ownOffer.delivery||"";$("editnote").value=ownOffer.note||"";$("editOfferBox").classList.remove("hidden");};$("cancelOfferEdit").onclick=()=>$("editOfferBox").classList.add("hidden");$("saveOffer").onclick=async()=>{const price=Number($("editprice").value);if(!price||price<=0){say("editOfferMsg","Introduce un precio válido.");return;}say("editOfferMsg","Guardando…",true);const {error}=await sb.from("bidora_offers").update({price,condition:$("editcondition").value,warranty:$("editwarranty").value,delivery:$("editdelivery").value,note:$("editnote").value}).eq("id",ownOffer.id).eq("seller_id",user.id);if(error)say("editOfferMsg",error.message);else await openRequest(id);};const withdraw=$("withdrawOffer");if(withdraw)withdraw.onclick=async()=>{if(!confirm("¿Quieres retirar tu oferta? Esta acción no se puede deshacer."))return;const {error}=await sb.from("bidora_offers").delete().eq("id",ownOffer.id).eq("seller_id",user.id);if(error)alert("No se pudo retirar la oferta: "+error.message);else await openRequest(id);};const close=$("closeReq");if(close)close.onclick=async()=>{if(!confirm("¿Quieres cerrar esta solicitud? Dejará de aceptar nuevas ofertas."))return;const {error}=await sb.from("bidora_requests").update({status:"closed"}).eq("id",id).eq("buyer_id",user.id);if(error)alert(error.message);else{alert("Solicitud cerrada.");await loadMine();tab("mine");}};const send=$("sendoffer");if(send)send.onclick=()=>sendOffer(id,r);}
+async function openRequest(id){
+ currentRequest=id;
+ const result=await sb.from("bidora_requests").select("*").eq("id",id).maybeSingle();
+ const r=requests.find(x=>x.id===id)||result.data;
+ if(!r){alert("No se ha podido cargar esta solicitud.");return;}
+ ["market","publish","mine","sent","profile"].forEach(t=>$("tab-"+t).classList.add("hidden"));
+ $("detail").classList.remove("hidden");
+ $("detailbody").innerHTML='<h2>'+esc(r.title)+'</h2><div class="price">'+money(r.budget)+'</div><p class="meta">'+esc(r.category)+' · '+esc(r.condition)+' · '+esc(r.city)+' · '+esc(r.status)+'</p><p>'+esc(r.details||"Sin detalles adicionales")+'</p><div id="offersarea" class="muted small">Cargando ofertas…</div>';
+ const offerResult=await sb.from("bidora_offers").select("*").eq("request_id",id).order("price",{ascending:true});
+ const area=$("offersarea");
+ if(offerResult.error){area.textContent="No se han podido cargar las ofertas: "+offerResult.error.message;return;}
+ const offers=offerResult.data||[];
+ const owner=r.buyer_id===user.id;
+ const sellerIds=[...new Set(offers.map(o=>o.seller_id))];
+ let sellerProfiles={};
+ if(sellerIds.length){
+  const profileResult=await sb.from("bidora_profiles").select("id,display_name,role,created_at").in("id",sellerIds);
+  (profileResult.data||[]).forEach(p=>{sellerProfiles[p.id]=p;});
+ }
+ const matchResult=await sb.from("bidora_matches").select("id,offer_id,buyer_id,seller_id,created_at").eq("request_id",id).maybeSingle();
+ const match=matchResult.data;
+ let html=owner?'<h3>Ofertas recibidas ('+offers.length+')</h3>':'<h3>Propuestas de vendedores</h3>';
+ if(match){html+='<div class="notice"><strong>Propuesta aceptada.</strong> '+(owner?'Has seleccionado una oferta.':'El comprador ha aceptado tu propuesta.')+' Acordad entrega y pago directamente con precaución; BIDORA no procesa pagos.</div>';}
+ if(owner){
+  if(offers.length){
+   offers.forEach(o=>{
+    html+=offerCard(o,sellerProfiles[o.seller_id]);
+    if(r.status==="open"){html+='<button class="secondary" data-accept="'+o.id+'">Aceptar propuesta</button>';}
+    else if(match&&match.offer_id===o.id){html+='<span class="seller-tag">Propuesta aceptada</span>';}
+   });
+  }else{html+='<p class="muted small">Todavía no has recibido ofertas. Comparte tu solicitud para que los vendedores puedan encontrarla.</p>';}
+  if(r.status==="open"){html+='<button class="danger" id="closeReq">Cerrar solicitud</button>';}
+ }else{
+  const ownOffer=offers.find(o=>o.seller_id===user.id);
+  if(ownOffer){
+   html+='<p class="notice">Ya has enviado una oferta para esta solicitud.</p>'+offerCard(ownOffer,sellerProfiles[ownOffer.seller_id]);
+   if(match&&match.offer_id===ownOffer.id){html+='<span class="seller-tag">Tu propuesta ha sido aceptada</span>';}
+   if(r.status==="open"){
+    html+='<div class="row"><button class="secondary" id="editOffer">Editar oferta</button><button class="danger" id="withdrawOffer">Retirar oferta</button></div><div id="editOfferBox" class="hidden"><h3>Modificar tu oferta</h3><div class="field"><label>Tu precio (€) *</label><input id="editprice" type="number" min=".01" step=".01"></div><div class="field"><label>Estado del producto</label><select id="editcondition"><option>Nuevo</option><option>Reacondicionado</option><option>Usado</option></select></div><div class="field"><label>Garantía</label><input id="editwarranty"></div><div class="field"><label>Entrega</label><input id="editdelivery"></div><div class="field"><label>Mensaje</label><textarea id="editnote" maxlength="500"></textarea></div><div class="row"><button id="saveOffer">Guardar cambios</button><button class="ghost" id="cancelOfferEdit">Cancelar</button></div><p id="editOfferMsg" class="small"></p></div>';
+   }
+  }else if(r.status==="open"&&r.buyer_id!==user.id&&(role()==="seller"||role()==="both")){
+   html+='<h3>Enviar una oferta</h3><div class="field"><label>Tu precio (€) *</label><input id="offerprice" type="number" min=".01" step=".01" placeholder="650"></div><div class="field"><label>Estado del producto</label><select id="offercondition"><option>Nuevo</option><option>Reacondicionado</option><option>Usado</option></select></div><div class="field"><label>Garantía</label><input id="offerwarranty" placeholder="Ej. 2 años de garantía"></div><div class="field"><label>Entrega</label><input id="offerdelivery" placeholder="Ej. Envío incluido / recogida en Madrid"></div><div class="field"><label>Mensaje</label><textarea id="offernote" maxlength="500" placeholder="Describe tu propuesta…"></textarea></div><button id="sendoffer">Enviar oferta</button><p id="offermsg" class="small"></p>';
+  }else if(r.status!=="open"){html+='<p class="notice">Esta solicitud ya no acepta ofertas.</p>';}
+  else{html+='<p class="notice">Cambia tu perfil a vendedor o comprador y vendedor para enviar ofertas.</p>';}
+ }
+ area.innerHTML=html;
+ document.querySelectorAll("[data-accept]").forEach(button=>{
+  button.onclick=async()=>{
+   if(!confirm("¿Aceptar esta propuesta? La solicitud quedará asignada a este vendedor y dejará de aceptar nuevas ofertas. BIDORA no realizará el pago.")){return;}
+   button.disabled=true;button.textContent="Aceptando…";
+   const accepted=await sb.rpc("bidora_accept_offer",{p_offer_id:button.dataset.accept});
+   if(accepted.error){alert("No se pudo aceptar la propuesta: "+accepted.error.message);button.disabled=false;button.textContent="Aceptar propuesta";}
+   else{await openRequest(id);}
+  };
+ });
+ const ownOffer=(offers||[]).find(o=>o.seller_id===user.id);
+ const editOfferBtn=$("editOffer");
+ if(editOfferBtn&&ownOffer){
+  editOfferBtn.onclick=()=>{
+   $("editprice").value=ownOffer.price;$("editcondition").value=ownOffer.condition;$("editwarranty").value=ownOffer.warranty||"";$("editdelivery").value=ownOffer.delivery||"";$("editnote").value=ownOffer.note||"";$("editOfferBox").classList.remove("hidden");
+  };
+  $("cancelOfferEdit").onclick=()=>$("editOfferBox").classList.add("hidden");
+  $("saveOffer").onclick=async()=>{
+   const price=Number($("editprice").value);
+   if(!price||price<=0){say("editOfferMsg","Introduce un precio válido.");return;}
+   say("editOfferMsg","Guardando…",true);
+   const saved=await sb.from("bidora_offers").update({price,condition:$("editcondition").value,warranty:$("editwarranty").value,delivery:$("editdelivery").value,note:$("editnote").value}).eq("id",ownOffer.id).eq("seller_id",user.id);
+   if(saved.error){say("editOfferMsg",saved.error.message);}else{await openRequest(id);}
+  };
+  const withdraw=$("withdrawOffer");
+  if(withdraw){withdraw.onclick=async()=>{
+   if(!confirm("¿Quieres retirar tu oferta? Esta acción no se puede deshacer.")){return;}
+   const deleted=await sb.from("bidora_offers").delete().eq("id",ownOffer.id).eq("seller_id",user.id);
+   if(deleted.error){alert("No se pudo retirar la oferta: "+deleted.error.message);}else{await openRequest(id);}
+  };}
+ }
+ const close=$("closeReq");
+ if(close){close.onclick=async()=>{
+  if(!confirm("¿Quieres cerrar esta solicitud? Dejará de aceptar nuevas ofertas.")){return;}
+  const closed=await sb.from("bidora_requests").update({status:"closed"}).eq("id",id).eq("buyer_id",user.id);
+  if(closed.error){alert(closed.error.message);}else{alert("Solicitud cerrada.");await loadMine();tab("mine");}
+ };}
+ const send=$("sendoffer");
+ if(send){send.onclick=()=>sendOffer(id,r);}
+}
 function offerCard(o,p){const joined=p?.created_at?new Date(p.created_at).toLocaleDateString("es-ES",{month:"short",year:"numeric"}):"Fecha no disponible";return '<div class="offer"><div class="offerhead"><strong>'+esc(p?.display_name||o.seller_name||"Vendedor") +'</strong><span class="price">'+money(o.price)+'</span></div><div class="seller-meta"><span class="seller-tag">'+esc(p?.role==="both"?"Comprador y vendedor":p?.role==="seller"?"Perfil vendedor":"Usuario BIDORA")+'</span><span>En BIDORA desde '+esc(joined)+'</span><span class="seller-tag">No verificado</span></div><div class="meta">'+esc(o.condition)+' · Garantía: '+esc(o.warranty||"No indicada")+' · '+esc(o.delivery||"Entrega por acordar")+'</div><p class="small">'+esc(o.note||"Sin mensaje")+'</p></div>';}
 async function sendOffer(id,r){const price=Number($("offerprice").value);if(!price||price<=0){say("offermsg","Introduce un precio válido.");return;}const {data:mine}=await sb.from("bidora_offers").select("id").eq("request_id",id).eq("seller_id",user.id).maybeSingle();if(mine){say("offermsg","Ya has enviado una oferta para esta solicitud.");return;}say("offermsg","Enviando…",true);const {error}=await sb.from("bidora_offers").insert({request_id:id,seller_id:user.id,seller_name:profile.display_name||user.email.split("@")[0],price,condition:$("offercondition").value,warranty:$("offerwarranty").value,delivery:$("offerdelivery").value,note:$("offernote").value});if(error)say("offermsg",error.message);else{say("offermsg","Oferta enviada correctamente.",true);await openRequest(id);}}
 $("back").onclick=()=>{ $("detail").classList.add("hidden");tab(currentTab);};
