@@ -29,10 +29,43 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .auth{box-shadow:0 18px 55px #202a4412}
 .tabs{position:sticky;top:8px;z-index:4;padding:8px;background:#ffffffdf;backdrop-filter:blur(14px);border:1px solid #e8eaf2;border-radius:15px;box-shadow:0 5px 20px #202a4409}
 .tabs button{font-size:13px;padding:10px 13px}
-.offer{background:#fcfcff}\n.seller-meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;color:var(--muted);font-size:12px}.seller-tag{display:inline-flex;align-items:center;border:1px solid #e6e8f0;border-radius:99px;padding:4px 8px;background:#fff}.safety-note{margin:12px 0;padding:13px;border:1px solid #f1dfb8;background:#fff9eb;border-radius:12px;color:#79551a;font-size:13px;line-height:1.55}.hero-proof{display:flex;gap:16px;flex-wrap:wrap;margin-top:22px;color:#d9dced;font-size:12px}.hero-proof span:before{content:"✓";color:#a7f3d0;font-weight:900;margin-right:6px}.request-actions{display:flex;gap:8px;flex-wrap:wrap}
+.offer{background:#fcfcff}
+.seller-meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;color:var(--muted);font-size:12px}.seller-tag{display:inline-flex;align-items:center;border:1px solid #e6e8f0;border-radius:99px;padding:4px 8px;background:#fff}.safety-note{margin:12px 0;padding:13px;border:1px solid #f1dfb8;background:#fff9eb;border-radius:12px;color:#79551a;font-size:13px;line-height:1.55}.hero-proof{display:flex;gap:16px;flex-wrap:wrap;margin-top:22px;color:#d9dced;font-size:12px}.hero-proof span:before{content:"✓";color:#a7f3d0;font-weight:900;margin-right:6px}.request-actions{display:flex;gap:8px;flex-wrap:wrap}
 .empty{padding:34px 14px}
 footer{margin-top:20px}
 @media(max-width:760px){.hero{padding:40px 0 34px}.hero h1{letter-spacing:-1.6px}.tabs{top:0;margin:0 -4px 14px;border-radius:0 0 14px 14px;overflow-x:auto;flex-wrap:nowrap}.tabs button{white-space:nowrap;flex:0 0 auto}.row>*{min-width:0}.navright{gap:6px}}
+
+
+/* BIDORA landing refinement */
+.hero{max-width:100%;padding-top:68px;padding-bottom:58px}
+.hero .pill{background:#33305f;border:1px solid #7770ef55;letter-spacing:.08em}
+.hero h1{max-width:780px;font-size:clamp(38px,6.6vw,66px);line-height:1.02}
+.hero p{font-size:17px;line-height:1.7;color:#e0e4f2}
+.hero-proof{gap:20px;margin-top:24px}
+.hero-proof span{display:inline-flex;align-items:center}
+#herocta{padding:14px 22px;font-size:15px;border-radius:12px;background:linear-gradient(135deg,#7168ff,#5145e5);box-shadow:0 10px 24px #5145e555}
+#welcome{align-items:stretch;margin-top:8px}
+#welcome .card{min-height:190px;padding:26px}
+#welcome .card:first-child{background:linear-gradient(145deg,#fff,#f4f3ff);border-color:#e4e1ff}
+#welcome h2{font-size:23px;letter-spacing:-.7px}
+#welcome .card p{line-height:1.65}
+#auth{margin:28px auto 42px;max-width:500px;padding:26px}
+#auth h2{font-size:25px;letter-spacing:-.7px}
+#auth .row{align-items:stretch}
+#auth .row button{min-height:48px}
+.navright button{min-height:40px}
+main.main{min-height:42vh}
+footer{line-height:1.7}
+@media(max-width:760px){
+ .hero{padding:42px 0 38px}
+ .hero h1{font-size:clamp(38px,11vw,52px);max-width:100%}
+ .hero p{font-size:15px}
+ .hero-proof{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+ #welcome{gap:0}
+ #welcome .card{min-height:0;padding:20px}
+ #auth{margin:18px auto 28px;padding:20px}
+ #auth .row{display:grid;grid-template-columns:1fr}
+}
 
 </style></head><body>
 <header class="top"><div class="shell"><div class="nav"><div><div class="logo">BIDORA</div><div class="tag">El mercado donde el comprador pone las condiciones</div></div><div class="navright"><span id="navuser" class="useremail small"></span><button id="navlogin" class="secondary hidden">Entrar</button><button id="logout" class="ghost hidden">Salir</button></div></div>
@@ -57,19 +90,19 @@ const $=id=>document.getElementById(id);let user=null,profile=null,currentTab="m
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money=n=>new Intl.NumberFormat("es-ES",{style:"currency",currency:"EUR"}).format(Number(n)||0);
 const say=(id,msg,ok=false)=>{const e=$(id);e.textContent=msg;e.className="small "+(ok?"success":"error");};
-function showAuth(){ $("auth").classList.remove("hidden");$("workspace").classList.add("hidden");$("welcome").classList.add("hidden");$("logout").classList.add("hidden");$("navlogin").classList.remove("hidden");}
+function showLanding(){ $("auth").classList.add("hidden");$("workspace").classList.add("hidden");$("welcome").classList.remove("hidden");$("resetpass").classList.add("hidden");$("logout").classList.add("hidden");$("navlogin").classList.remove("hidden");$("navuser").textContent="";}function showAuth(){ $("auth").classList.remove("hidden");$("workspace").classList.add("hidden");$("welcome").classList.add("hidden");$("logout").classList.add("hidden");$("navlogin").classList.remove("hidden");}
 function showApp(){ $("auth").classList.add("hidden");$("workspace").classList.remove("hidden");$("welcome").classList.add("hidden");$("logout").classList.remove("hidden");$("navlogin").classList.add("hidden");$("navuser").textContent=user?.email||""; }
 async function loadProfile(){const {data}=await sb.from("bidora_profiles").select("*").eq("id",user.id).maybeSingle();profile=data||{id:user.id,display_name:user.user_metadata?.display_name||"",role:"buyer"};$("displayname").value=profile.display_name||"";$("role").value=profile.role||"buyer";}
 function role(){return profile?.role||"buyer";}
 function tab(name){currentTab=name;["market","publish","mine","sent","profile"].forEach(t=>$("tab-"+t).classList.toggle("hidden",t!==name));document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));$("detail").classList.add("hidden");if(name==="market")loadFeed();if(name==="mine")loadMine();if(name==="sent")loadSent();}
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>tab(b.dataset.tab));
-async function boot(){const {data:{user:u}}=await sb.auth.getUser();user=u;if(user){showApp();await loadProfile();await loadFeed();}else{showAuth();}}
+async function boot(){const {data:{user:u}}=await sb.auth.getUser();user=u;if(user){showApp();await loadProfile();await loadFeed();}else{showLanding();}}
 $("herocta").onclick=$("welcomejoin").onclick=$("navlogin").onclick=()=>{showAuth();$("email").focus();};
 $("savepassword").onclick=async()=>{const p=$("newpassword").value,p2=$("newpassword2").value;if(p.length<8){say("resetmsg","La contraseña debe tener al menos 8 caracteres.");return;}if(p!==p2){say("resetmsg","Las contraseñas no coinciden.");return;}say("resetmsg","Actualizando contraseña…",true);const {error}=await sb.auth.updateUser({password:p});if(error){say("resetmsg",error.message);return;}say("resetmsg","Contraseña actualizada. Entrando en BIDORA…",true);$("resetpass").classList.add("hidden");await boot();};
 $("login").onclick=async()=>{const email=$("email").value.trim(),password=$("password").value;if(!email||!$("email").checkValidity()||!password){say("authmsg","Introduce tu correo y contraseña.");return;}say("authmsg","Iniciando sesión…",true);const {error}=await sb.auth.signInWithPassword({email,password});if(error)say("authmsg",error.message);else await boot();};
 $("forgot").onclick=async()=>{const email=$("email").value.trim();if(!email){say("authmsg","Escribe tu correo electrónico para enviarte el enlace de recuperación.");$("email").focus();return;}say("authmsg","Enviando enlace de recuperación…",true);const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin});if(error)say("authmsg",error.message);else say("authmsg","Si el correo está registrado, recibirás un enlace para restablecer la contraseña. Revisa también spam.",true);};
 $("signup").onclick=async()=>{const email=$("email").value.trim(),password=$("password").value;if(!email||!$("email").checkValidity()){say("authmsg","Introduce un correo electrónico válido.");return;}if(password.length<8){say("authmsg","La contraseña debe tener al menos 8 caracteres.");return;}say("authmsg","Creando cuenta…",true);const {data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:window.location.origin}});if(error)say("authmsg",error.message);else if(data.session){await boot();}else say("authmsg","Cuenta creada. Revisa tu correo para confirmar el registro.",true);};
-$("logout").onclick=async()=>{await sb.auth.signOut();user=null;profile=null;showAuth();};
+$("logout").onclick=async()=>{await sb.auth.signOut();user=null;profile=null;showLanding();};
 $("refresh").onclick=loadFeed;$("search").oninput=()=>renderFeed();$("categoryFilter").onchange=()=>renderFeed();$("sortFilter").onchange=()=>renderFeed();
 async function loadFeed(){ $("feed").innerHTML='<div class="empty">Cargando…</div>';const {data,error}=await sb.from("bidora_requests").select("id,buyer_id,title,category,budget,condition,city,details,status,created_at").eq("status","open").order("created_at",{ascending:false}).limit(100);if(error){$("feed").textContent="No se han podido cargar las solicitudes: "+error.message;return;}requests=data||[];renderFeed();}
 function renderFeed(){const q=$("search").value.toLowerCase().trim(),cat=$("categoryFilter").value,sort=$("sortFilter").value;let rows=requests.filter(r=>(!cat||r.category===cat)&&(r.title+" "+r.category+" "+r.city+" "+r.details).toLowerCase().includes(q));if(sort==="budget_asc")rows.sort((a,b)=>Number(a.budget)-Number(b.budget));else if(sort==="budget_desc")rows.sort((a,b)=>Number(b.budget)-Number(a.budget));else rows.sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));$("feedCount").textContent=rows.length+(rows.length===1?" solicitud encontrada":" solicitudes encontradas");if(!rows.length){$("feed").innerHTML='<div class="empty">No hay solicitudes que coincidan. Prueba otra búsqueda o categoría.</div>';return;}$("feed").innerHTML=rows.map(r=>'<article class="request"><div class="row"><h3>'+esc(r.title)+'</h3><span class="status">'+(r.status==="open"?"ABIERTA":r.status==="matched"?"ASIGNADA":"CERRADA")+'</span></div><div class="price">'+money(r.budget)+'</div><div class="meta">'+esc(r.category)+' · '+esc(r.condition)+' · '+esc(r.city)+' · Publicada el '+esc(new Date(r.created_at).toLocaleDateString("es-ES"))+'</div><p class="small">'+esc(r.details||"Sin detalles adicionales")+'</p><button class="secondary" data-open="'+r.id+'">Ver solicitud y ofertas</button></article>').join("");document.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>openRequest(b.dataset.open));}
@@ -167,6 +200,6 @@ $("publishbtn").onclick=async()=>{const title=$("title").value.trim(),budget=Num
 async function loadMine(){const {data,error}=await sb.from("bidora_requests").select("*").eq("buyer_id",user.id).order("created_at",{ascending:false});const el=$("minelist");if(error){el.textContent=error.message;return;}if(!data?.length){el.innerHTML='<div class="empty">Aún no has publicado solicitudes.</div>';return;}el.innerHTML=data.map(r=>'<article class="request"><div class="row"><h3>'+esc(r.title)+'</h3><span class="status '+(r.status==="open"?"":"closed")+'">'+esc(r.status==="open"?"ABIERTA":r.status==="matched"?"RESUELTA":"CERRADA")+'</span></div><div class="price">'+money(r.budget)+'</div><p class="meta">'+esc(r.category)+' · '+esc(r.city)+'</p><div class="row"><button class="secondary" data-own="'+r.id+'">Ver ofertas</button>'+(r.status==="open"?'<button class="ghost" data-edit="'+r.id+'">Editar</button>':"")+'</div></article>').join("");document.querySelectorAll("[data-own]").forEach(b=>b.onclick=()=>openRequest(b.dataset.own));document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>editRequest(b.dataset.edit));}
 async function loadSent(){const {data,error}=await sb.from("bidora_offers").select("*,bidora_requests(title,status,budget,city)").eq("seller_id",user.id).order("created_at",{ascending:false});const el=$("sentlist");if(error){el.textContent=error.message;return;}if(!data?.length){el.innerHTML='<div class="empty">Todavía no has enviado ofertas.</div>';return;}el.innerHTML=data.map(o=>'<article class="request"><h3>'+esc(o.bidora_requests?.title||"Solicitud")+'</h3><div class="price">'+money(o.price)+'</div><p class="meta">'+esc(o.condition)+' · '+esc(o.bidora_requests?.city||"")+' · '+esc(o.bidora_requests?.status||"")+'</p><p class="small">'+esc(o.note||"")+'</p></article>').join("");}
 $("saveprofile").onclick=async()=>{const display_name=$("displayname").value.trim(),r=$("role").value;if(display_name.length<2){say("profilemsg","Escribe un nombre de al menos 2 caracteres.");return;}const {error}=await sb.from("bidora_profiles").upsert({id:user.id,display_name,role:r},{onConflict:"id"});if(error)say("profilemsg",error.message);else{profile={...profile,display_name,role:r};say("profilemsg","Perfil guardado.",true);}};
-sb.auth.onAuthStateChange((event,session)=>{user=session?.user||null;setTimeout(()=>{if(event==="PASSWORD_RECOVERY"){$("auth").classList.add("hidden");$("workspace").classList.add("hidden");$("welcome").classList.add("hidden");$("resetpass").classList.remove("hidden");}else if(user){$("resetpass").classList.add("hidden");boot();}else{ $("resetpass").classList.add("hidden");showAuth();}},0);});
+sb.auth.onAuthStateChange((event,session)=>{user=session?.user||null;setTimeout(()=>{if(event==="PASSWORD_RECOVERY"){$("auth").classList.add("hidden");$("workspace").classList.add("hidden");$("welcome").classList.add("hidden");$("resetpass").classList.remove("hidden");}else if(user){$("resetpass").classList.add("hidden");boot();}else{ $("resetpass").classList.add("hidden");showLanding();}},0);});
 await boot();
 </script></body></html>
