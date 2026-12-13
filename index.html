@@ -161,7 +161,7 @@ async function openRequest(id){
  if(matchResult.error){showGlobalError("No se ha podido comprobar el estado de la solicitud. Recarga e inténtalo de nuevo.");return;}
  const match=matchResult.data;
  let html=owner?'<h3>Ofertas recibidas ('+offers.length+')</h3>':'<h3>Propuestas de vendedores</h3>';
- if(match){html+='<div class="notice"><strong>Propuesta aceptada.</strong> '+(owner?'Has seleccionado una oferta.':'El comprador ha aceptado tu propuesta.')+' Acordad entrega y pago directamente con precaución; BIDORA no procesa pagos.</div>';}
+ if(match){html+='<div class="notice"><strong>Propuesta aceptada.</strong> '+(owner?'Has seleccionado una oferta.':'El comprador ha aceptado tu propuesta.')+' Ya podéis coordinar los detalles por el chat privado de BIDORA. El pago se acuerda directamente entre las partes.</div><section class="offer" id="matchchat"><div class="row"><h3>Chat privado</h3><button type="button" class="ghost" id="refreshChat">Actualizar</button></div><div id="chatmessages" aria-live="polite" class="small" style="max-height:300px;overflow:auto;margin:12px 0"><p class="muted">Cargando mensajes…</p></div><div class="field"><label for="chattext">Tu mensaje</label><textarea id="chattext" maxlength="2000" placeholder="Escribe un mensaje para coordinar la compra…"></textarea></div><button type="button" id="sendchat">Enviar mensaje</button><p id="chatmsg" class="small"></p></section>';}
  if(owner){
   if(offers.length){
    offers.forEach(o=>{
@@ -185,6 +185,7 @@ async function openRequest(id){
   else{html+='<p class="notice">Cambia tu perfil a vendedor o comprador y vendedor para enviar ofertas.</p>';}
  }
  area.innerHTML=html;
+ if(match)setupMatchChat(match);
  document.querySelectorAll("[data-accept]").forEach(button=>{
   button.onclick=async()=>{
    if(!confirm("¿Aceptar esta propuesta? La solicitud quedará asignada a este vendedor y dejará de aceptar nuevas ofertas. BIDORA no realizará el pago.")){return;}
@@ -223,6 +224,28 @@ async function openRequest(id){
  };}
  const send=$("sendoffer");
  if(send){send.onclick=()=>sendOffer(id,r);}
+}
+async function setupMatchChat(match){
+ const box=$("chatmessages");
+ const load=async()=>{
+  box.innerHTML='<p class="muted">Cargando mensajes…</p>';
+  const {data,error}=await sb.from("bidora_messages").select("id,sender_id,body,created_at").eq("match_id",match.id).order("created_at",{ascending:true}).limit(100);
+  if(error){box.textContent="No se han podido cargar los mensajes: "+error.message;return;}
+  if(!data?.length){box.innerHTML='<p class="muted">Aún no hay mensajes. Puedes iniciar la conversación.</p>';return;}
+  box.innerHTML=data.map(m=>'<div style="padding:9px 10px;margin:7px 0;border-radius:9px;background:'+(m.sender_id===user.id?'#eaf4f2':'#f3f5f6')+'"><div class="meta">'+(m.sender_id===user.id?'Tú':'La otra parte')+' · '+esc(new Date(m.created_at).toLocaleString("es-ES"))+'</div><div style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(m.body)+'</div></div>').join("");
+  box.scrollTop=box.scrollHeight;
+ };
+ $("refreshChat").onclick=load;
+ $("sendchat").onclick=async()=>{
+  const body=$("chattext").value.trim();
+  if(!body){say("chatmsg","Escribe un mensaje antes de enviarlo.");return;}
+  const button=$("sendchat");button.disabled=true;button.textContent="Enviando…";
+  const {error}=await sb.from("bidora_messages").insert({match_id:match.id,sender_id:user.id,body});
+  button.disabled=false;button.textContent="Enviar mensaje";
+  if(error){say("chatmsg","No se pudo enviar el mensaje: "+error.message);return;}
+  $("chattext").value="";say("chatmsg","Mensaje enviado.",true);await load();
+ };
+ await load();
 }
 function offerCard(o,p){const joined=p?.created_at?new Date(p.created_at).toLocaleDateString("es-ES",{month:"short",year:"numeric"}):"Fecha no disponible";return '<div class="offer"><div class="offerhead"><strong>'+esc(p?.display_name||o.seller_name||"Vendedor") +'</strong><span class="price">'+money(o.price)+'</span></div><div class="seller-meta"><span class="seller-tag">'+esc(p?.role==="both"?"Comprador y vendedor":p?.role==="seller"?"Perfil vendedor":"Usuario BIDORA")+'</span><span>En BIDORA desde '+esc(joined)+'</span><span class="seller-tag">No verificado</span></div><div class="meta">'+esc(o.condition)+' · Garantía: '+esc(o.warranty||"No indicada")+' · '+esc(o.delivery||"Entrega por acordar")+'</div><p class="small">'+esc(o.note||"Sin mensaje")+'</p></div>';}
 async function sendOffer(id,r){const price=Number($("offerprice").value);if(!price||price<=0){say("offermsg","Introduce un precio válido.");return;}const {data:mine}=await sb.from("bidora_offers").select("id").eq("request_id",id).eq("seller_id",user.id).maybeSingle();if(mine){say("offermsg","Ya has enviado una oferta para esta solicitud.");return;}say("offermsg","Enviando…",true);const {error}=await sb.from("bidora_offers").insert({request_id:id,seller_id:user.id,seller_name:profile.display_name||user.email.split("@")[0],price,condition:$("offercondition").value,warranty:$("offerwarranty").value,delivery:$("offerdelivery").value,note:$("offernote").value});if(error)say("offermsg",error.message);else{say("offermsg","Oferta enviada correctamente.",true);await openRequest(id);}}
